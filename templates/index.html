@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VideoDub - Ganti Suara Video dengan AI</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  background:#0f0f13;color:#e0e0e0;min-height:100vh
+}
+.container{max-width:720px;margin:0 auto;padding:24px 16px}
+header{text-align:center;margin-bottom:32px}
+header h1{
+  font-size:28px;font-weight:700;
+  background:linear-gradient(135deg,#6c5ce7,#a29bfe);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text
+}
+header p{color:#8888a0;margin-top:4px;font-size:14px}
+.card{
+  background:#1c1c24;border:1px solid #2a2a35;
+  border-radius:12px;padding:24px;margin-bottom:16px
+}
+.upload-zone{
+  border:2px dashed #3a3a4a;border-radius:12px;
+  padding:48px 24px;text-align:center;cursor:pointer;
+  transition:all .3s;background:transparent
+}
+.upload-zone:hover,.upload-zone.dragover{
+  border-color:#6c5ce7;background:rgba(108,92,231,.05)
+}
+.upload-zone .icon{font-size:48px;margin-bottom:16px}
+.upload-zone h3{font-size:18px;font-weight:600;margin-bottom:8px}
+.upload-zone p{color:#8888a0;font-size:14px}
+.loading{text-align:center;padding:32px}
+.spinner{
+  width:40px;height:40px;border:3px solid #2a2a35;
+  border-top-color:#6c5ce7;border-radius:50%;
+  animation:spin .8s linear infinite;margin:0 auto 16px
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading p{color:#8888a0;font-size:14px}
+.progress-bar{
+  width:100%;height:4px;background:#2a2a35;
+  border-radius:2px;margin-top:16px;overflow:hidden
+}
+.progress-bar .fill{
+  height:100%;background:linear-gradient(90deg,#6c5ce7,#a29bfe);
+  border-radius:2px;animation:progress 2s ease-in-out infinite;width:40%
+}
+@keyframes progress{
+  0%{transform:translateX(-100%)}
+  100%{transform:translateX(350%)}
+}
+.section-title{
+  font-size:16px;font-weight:600;margin-bottom:12px;
+  display:flex;align-items:center;gap:8px
+}
+video{width:100%;border-radius:8px;background:#000;max-height:400px}
+textarea{
+  width:100%;min-height:150px;background:#14141c;
+  border:1px solid #2a2a35;border-radius:8px;
+  color:#e0e0e0;font-size:14px;line-height:1.6;
+  padding:12px;resize:vertical;font-family:inherit
+}
+textarea:focus{outline:none;border-color:#6c5ce7}
+details{margin-top:12px}
+details summary{cursor:pointer;color:#8888a0;font-size:13px;font-weight:500}
+details summary:hover{color:#a0a0b0}
+.segment-item{
+  display:flex;gap:8px;padding:6px 0;
+  font-size:13px;border-bottom:1px solid #1c1c24
+}
+.segment-time{color:#6c5ce7;font-family:monospace;white-space:nowrap;min-width:100px}
+.segment-text{color:#b0b0b0}
+.btn{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:12px 24px;border:none;border-radius:8px;
+  font-size:15px;font-weight:600;cursor:pointer;
+  transition:all .2s;font-family:inherit;text-decoration:none
+}
+.btn-primary{background:#6c5ce7;color:#fff}
+.btn-primary:hover{background:#7c6cf7;transform:translateY(-1px)}
+.btn-primary:disabled{background:#3a3a4a;cursor:not-allowed;transform:none}
+.btn-success{background:#00b894;color:#fff}
+.btn-success:hover{background:#00d2a0;transform:translateY(-1px)}
+.btn-group{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}
+.success-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  background:rgba(0,184,148,.1);color:#00b894;
+  padding:6px 12px;border-radius:20px;font-size:13px;font-weight:600;margin-bottom:12px
+}
+.error-msg{
+  background:rgba(225,112,85,.1);border:1px solid rgba(225,112,85,.3);
+  color:#e17055;padding:12px 16px;border-radius:8px;font-size:14px;margin-top:12px
+}
+.hidden{display:none!important}
+.info-text{color:#8888a0;font-size:13px;margin-bottom:8px}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>VideoDub</h1>
+    <p>Ganti suara video dengan suara AI pria Indonesia</p>
+  </header>
+
+  <!-- Upload -->
+  <div class="card" id="upload-card">
+    <div class="upload-zone" id="upload-zone">
+      <div class="icon">🎬</div>
+      <h3>Seret video ke sini</h3>
+      <p>atau klik untuk memilih file</p>
+      <p style="margin-top:12px;font-size:12px;color:#666">
+        MP4, AVI, MOV, MKV, WEBM &mdash; Maks 500 MB
+      </p>
+      <input type="file" id="file-input" accept=".mp4,.avi,.mov,.mkv,.webm" hidden>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="card hidden" id="loading-card">
+    <div class="loading">
+      <div class="spinner"></div>
+      <p id="loading-status">Memproses video...</p>
+      <div class="progress-bar"><div class="fill"></div></div>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div class="card hidden" id="error-card">
+    <div class="error-msg" id="error-message"></div>
+  </div>
+
+  <!-- Results -->
+  <div class="card hidden" id="results-card">
+    <div class="section-title">&#x1F4F9; Video Original</div>
+    <video id="original-video" controls></video>
+
+    <div style="margin-top:20px">
+      <div class="section-title">&#x1F4DD; Transkrip</div>
+      <p class="info-text">
+        Sunting teks jika ada yang kurang tepat, lalu klik &rdquo;Buat Video Baru&rdquo;
+      </p>
+      <textarea id="transcript-text" placeholder="Transkrip akan muncul di sini..."></textarea>
+    </div>
+
+    <details>
+      <summary>&#x1F4CB; Detail timestamp</summary>
+      <div id="segments-container" style="margin-top:8px"></div>
+    </details>
+
+    <div style="margin-top:16px">
+      <div class="section-title">&#x1F399; Pilih Suara</div>
+      <div style="display:flex;gap:8px">
+        <select id="voice-select" style="flex:1;padding:10px 12px;background:#14141c;border:1px solid #2a2a35;border-radius:8px;color:#e0e0e0;font-size:14px;font-family:inherit">
+          <option value="id-ID-ArdiNeural">🇮🇩 Ardi (Pria)</option>
+          <option value="id-ID-GadisNeural">🇮🇩 Gadis (Wanita)</option>
+          <option value="jv-ID-DimasNeural">🇮🇩 Dimas (Pria, Jawa)</option>
+          <option value="jv-ID-SitiNeural">🇮🇩 Siti (Wanita, Jawa)</option>
+          <option value="su-ID-JajangNeural">🇮🇩 Jajang (Pria, Sunda)</option>
+          <option value="su-ID-TutiNeural">🇮🇩 Tuti (Wanita, Sunda)</option>
+        </select>
+        <button class="btn btn-primary" id="preview-btn" style="padding:10px 16px;white-space:nowrap">&#x25B6; Preview</button>
+      </div>
+      <audio id="preview-audio" controls style="width:100%;margin-top:8px;display:none;height:36px"></audio>
+    </div>
+
+    <div style="margin-top:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="section-title" style="margin-bottom:0">&#x23F1; Kecepatan Baca</span>
+        <span id="speed-value" style="color:#a29bfe;font-weight:600;font-size:15px">1.0x</span>
+      </div>
+      <input type="range" id="speed-slider" min="0.5" max="2.0" step="0.05" value="1.0" style="width:100%;margin-top:6px;accent-color:#6c5ce7;height:4px;cursor:pointer">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#8888a0;margin-top:2px">
+        <span>0.5x</span>
+        <span>1.0x</span>
+        <span>2.0x</span>
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn btn-primary" id="generate-btn">&#x1F50A; Buat Video Baru</button>
+    </div>
+  </div>
+
+  <!-- Download -->
+  <div class="card hidden" id="download-card">
+    <div class="success-badge">&#x2705; Video Berhasil Dibuat!</div>
+    <div class="section-title">&#x1F4F9; Video Baru</div>
+    <video id="output-video" controls></video>
+    <div class="btn-group">
+      <a class="btn btn-success" id="download-link" download>&#x2B07; Download Video MP4</a>
+      <button class="btn btn-primary" id="reset-btn">&#x1F504; Proses Video Lain</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const state = { taskId: null };
+
+  const $ = function(id) { return document.getElementById(id); };
+
+  var uploadZone = $('upload-zone');
+  var fileInput = $('file-input');
+  var uploadCard = $('upload-card');
+  var loadingCard = $('loading-card');
+  var loadingStatus = $('loading-status');
+  var errorCard = $('error-card');
+  var errorMessage = $('error-message');
+  var resultsCard = $('results-card');
+  var transcriptText = $('transcript-text');
+  var segmentsContainer = $('segments-container');
+  var generateBtn = $('generate-btn');
+  var voiceSelect = $('voice-select');
+  var previewBtn = $('preview-btn');
+  var previewAudio = $('preview-audio');
+  var speedSlider = $('speed-slider');
+  var speedValue = $('speed-value');
+  var downloadCard = $('download-card');
+  var outputVideo = $('output-video');
+  var downloadLink = $('download-link');
+  var resetBtn = $('reset-btn');
+  var originalVideo = $('original-video');
+
+  // Upload events
+  uploadZone.addEventListener('click', function() { fileInput.click(); });
+
+  uploadZone.addEventListener('dragover', function(e) {
+    e.preventDefault();
+    uploadZone.classList.add('dragover');
+  });
+
+  uploadZone.addEventListener('dragleave', function() {
+    uploadZone.classList.remove('dragover');
+  });
+
+  uploadZone.addEventListener('drop', function(e) {
+    e.preventDefault();
+    uploadZone.classList.remove('dragover');
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+
+  fileInput.addEventListener('change', function() {
+    if (fileInput.files[0]) handleFile(fileInput.files[0]);
+  });
+
+  resetBtn.addEventListener('click', resetAll);
+
+  previewBtn.addEventListener('click', function() {
+    var voice = voiceSelect.value;
+    previewBtn.disabled = true;
+    previewBtn.innerHTML = '&#x23F3; Memuat...';
+    previewAudio.style.display = 'none';
+
+    var formData = new FormData();
+    formData.append('voice', voice);
+    formData.append('text', transcriptText.value || 'Halo, saya adalah suara AI.');
+
+    fetch('/api/preview-voice', { method: 'POST', body: formData })
+      .then(function(res) {
+        if (!res.ok) {
+          return res.text().then(function(t) {
+            try { var d = JSON.parse(t); throw new Error(d.detail || 'Gagal preview'); }
+            catch(e) { if (e.message !== 'Gagal preview') throw new Error(t || 'Gagal preview'); throw e; }
+          });
+        }
+        return res.blob();
+      })
+      .then(function(blob) {
+        previewAudio.src = URL.createObjectURL(blob);
+        previewAudio.style.display = 'block';
+        previewAudio.play();
+      })
+      .catch(function(err) {
+        showError(err.message || 'Gagal preview suara');
+      })
+      .finally(function() {
+        previewBtn.disabled = false;
+        previewBtn.innerHTML = '&#x25B6; Preview';
+      });
+  });
+
+  speedSlider.addEventListener('input', function() {
+    speedValue.textContent = parseFloat(speedSlider.value).toFixed(2) + 'x';
+  });
+
+  function resetAll() {
+    state.taskId = null;
+    uploadCard.classList.remove('hidden');
+    loadingCard.classList.add('hidden');
+    errorCard.classList.add('hidden');
+    resultsCard.classList.add('hidden');
+    downloadCard.classList.add('hidden');
+    originalVideo.src = '';
+    outputVideo.src = '';
+    transcriptText.value = '';
+    segmentsContainer.innerHTML = '';
+    fileInput.value = '';
+    generateBtn.disabled = false;
+    generateBtn.innerHTML = '&#x1F50A; Buat Video Baru';
+  }
+
+  function showError(msg) {
+    errorCard.classList.remove('hidden');
+    errorMessage.textContent = msg;
+    loadingCard.classList.add('hidden');
+  }
+
+  function escapeHtml(str) {
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function formatTime(seconds) {
+    var m = Math.floor(seconds / 60);
+    var s = Math.floor(seconds % 60);
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function handleFile(file) {
+    var ext = file.name.split('.').pop().toLowerCase();
+    if (['mp4','avi','mov','mkv','webm'].indexOf(ext) === -1) {
+      alert('Format file tidak didukung.');
+      return;
+    }
+
+    uploadCard.classList.add('hidden');
+    errorCard.classList.add('hidden');
+    resultsCard.classList.add('hidden');
+    downloadCard.classList.add('hidden');
+    loadingCard.classList.remove('hidden');
+    loadingStatus.textContent = 'Mengupload video...';
+
+    var formData = new FormData();
+    formData.append('file', file);
+
+    loadingStatus.textContent = 'Memproses transkripsi...';
+
+    fetch('/api/transcribe', { method: 'POST', body: formData })
+      .then(function(res) {
+        if (!res.ok) {
+          return res.text().then(function(t) {
+            try { var d = JSON.parse(t); throw new Error(d.detail || 'Gagal memproses video'); }
+            catch(e) { if (e.message !== 'Gagal memproses video') throw new Error(t || 'Gagal memproses video'); throw e; }
+          });
+        }
+        return res.json();
+      })
+      .then(function(data) {
+        state.taskId = data.task_id;
+        loadingCard.classList.add('hidden');
+        resultsCard.classList.remove('hidden');
+        originalVideo.src = URL.createObjectURL(file);
+        transcriptText.value = data.text;
+
+        var html = '';
+        for (var i = 0; i < data.segments.length; i++) {
+          var s = data.segments[i];
+          html += '<div class="segment-item">' +
+            '<span class="segment-time">' + formatTime(s.start) + ' - ' + formatTime(s.end) + '</span>' +
+            '<span class="segment-text">' + escapeHtml(s.text) + '</span>' +
+            '</div>';
+        }
+        segmentsContainer.innerHTML = html;
+      })
+      .catch(function(err) {
+        showError(err.message || 'Gagal terhubung ke server');
+      });
+  }
+
+  generateBtn.addEventListener('click', function() {
+    if (!state.taskId) return;
+
+    generateBtn.disabled = true;
+    generateBtn.innerHTML = '&#x23F3; Memproses...';
+    downloadCard.classList.add('hidden');
+    outputVideo.src = '';
+
+    var formData = new FormData();
+    formData.append('task_id', state.taskId);
+    formData.append('text', transcriptText.value);
+    formData.append('voice', voiceSelect.value);
+    formData.append('speed', speedSlider.value);
+
+    fetch('/api/generate', { method: 'POST', body: formData })
+      .then(function(res) {
+        if (!res.ok) {
+          return res.text().then(function(t) {
+            try { var d = JSON.parse(t); throw new Error(d.detail || 'Gagal membuat video'); }
+            catch(e) { if (e.message !== 'Gagal membuat video') throw new Error(t || 'Gagal membuat video'); throw e; }
+          });
+        }
+        return res.json();
+      })
+      .then(function(data) {
+        downloadCard.classList.remove('hidden');
+        outputVideo.src = data.download_url;
+        downloadLink.href = data.download_url;
+        downloadLink.download = 'videodub_' + state.taskId.slice(0, 8) + '.mp4';
+        outputVideo.play();
+      })
+      .catch(function(err) {
+        showError(err.message || 'Gagal terhubung ke server');
+      })
+      .finally(function() {
+        generateBtn.disabled = false;
+        generateBtn.innerHTML = '&#x1F50A; Buat Video Baru';
+      });
+  });
+})();
+</script>
+
+</body>
+</html>
